@@ -10,7 +10,7 @@ const LABEL = { ok:'Correct', bad:'Incorrect', skip:'Unattempted' }
 
 const KIND = { TAB_SWITCH:'Tab switch', FULLSCREEN_EXIT:'Left full screen', BLOCKED_ACTION:'Blocked copy/paste/shortcut' }
 const Events = ({ id, auth }) => { const [ev, setEv] = useState([]); useEffect(() => { axios.get(`/api/admin/attempts/${id}/events`, auth).then(r => setEv(r.data)).catch(() => setEv([])) }, [id])
-  return ev.length ? <ul>{ev.map(e => <li key={e.id}>{new Date(e.happenedAt).toLocaleTimeString()}: {KIND[e.kind] || e.kind}</li>)}</ul> : <p className="mute">No violations were recorded.</p> }
+  return ev.length ? <ul className="box">{ev.map(e => <li key={e.id}>{new Date(e.happenedAt).toLocaleTimeString()}: {KIND[e.kind] || e.kind}</li>)}</ul> : <p className="mute">No violations were recorded.</p> }
 const Donut = ({ parts }) => { const total = parts.reduce((a, p) => a + p.value, 0); let acc = 0
   return <div className="donut"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="44" fill="none" stroke="#eef0f4" strokeWidth="18" />
     {total > 0 && parts.map(p => { const len = 276.46 * p.value / total; const el = <circle key={p.label} cx="60" cy="60" r="44" fill="none" stroke={p.color} strokeWidth="18" strokeDasharray={`${len} ${276.46 - len}`} strokeDashoffset={-acc} transform="rotate(-90 60 60)" />; acc += len; return el })}
@@ -63,7 +63,7 @@ export default function Results({ quiz, auth }) {
       <div className="charts">
         <div className="card"><h3>Score distribution (students per % band)</h3><VBars data={dist} /></div>
         <div className="card"><h3>Overall answer outcome</h3><Donut parts={[{ label:'Correct', value:tot('correct'), color:C.ok }, { label:'Incorrect', value:tot('wrong'), color:C.bad }, { label:'Unattempted', value:tot('unattempted'), color:C.skip }]} /></div>
-        <div className="card"><h3>Question-wise accuracy</h3><HBars data={qs.map((q, i) => ({ label:`Q${i + 1} ${q.text.slice(0, 28)}`, value:acc([q], done) }))} />
+        <div className="card"><h3>Question-wise accuracy</h3><div className="box"><HBars data={qs.map((q, i) => ({ label:`Q${i + 1} ${q.text.slice(0, 28)}`, value:acc([q], done) }))} /></div>
           <p className="mute">Green 70%+ (easy), blue 40-69%, red under 40% (hard).</p></div>
         {sections.length > 0 && <div className="card"><h3>Section-wise accuracy</h3><HBars data={sections.map(s => ({ label:s, value:acc(qs.filter(q => q.section === s), done) }))} /></div>}
         <div className="card"><h3>Average % by branch</h3><HBars data={group('branch')} /></div>
@@ -71,7 +71,7 @@ export default function Results({ quiz, auth }) {
         <div className="card"><h3>Top 5 performers</h3>{done.slice(0, 5).map((r, i) => <p key={r.id}>{i + 1}. {r.name} ({r.prn}): {r.score} marks, {r.p}%</p>)}{!done.length && <p className="mute">No submissions match the filters.</p>}</div>
       </div>
       <h3 style={{ marginTop:18 }}>Students</h3>
-      <div className="scroll"><table><thead><tr>{['Name', 'PRN', 'Roll', 'Branch', 'Div', 'Score', '%', 'Correct', 'Wrong', 'Unattempted', 'Time (min)', 'Status', 'Ended by'].map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>
+      <div className="scroll tall"><table><thead><tr>{['Name', 'PRN', 'Roll', 'Branch', 'Div', 'Score', '%', 'Correct', 'Wrong', 'Unattempted', 'Time (min)', 'Status', 'Ended by'].map(h => <th key={h}>{h}</th>)}</tr></thead><tbody>
         {rows.map(r => <tr key={r.id} style={{ cursor:r.submittedAt ? 'pointer' : 'default' }} onClick={() => { if (r.submittedAt) { setPick(String(r.id)); setTab('student') } }}>
           <td>{r.name}</td><td>{r.prn}</td><td>{r.rollNo}</td><td>{r.branch}</td><td>{r.division}</td><td>{r.score}</td><td>{r.p}%</td><td>{r.correct}</td><td>{r.wrong}</td><td>{r.unattempted}</td><td>{r.mins ?? ''}</td><td>{r.submittedAt ? 'Submitted' : 'In progress'}</td><td>{r.submitReason || ''}</td></tr>)}</tbody></table></div></>
   }
@@ -93,7 +93,7 @@ export default function Results({ quiz, auth }) {
         <div className="card" style={{ gridColumn:'1 / -1' }}><h3>Question-wise status (in the order this student saw them)</h3>
           <div className="qgrid">{seq.map((q, i) => <span key={q.id} className={'qg ' + status(me, q) + (late(me, q) ? ' late' : '')} title={`Q${i + 1}: ${LABEL[status(me, q)]}${late(me, q) ? ', time exceeded' : ''}`}>{i + 1}</span>)}</div>
           <div className="legend"><span><i className="dot" style={{ background:C.ok }} />Correct</span><span><i className="dot" style={{ background:C.bad }} />Incorrect</span><span><i className="dot" style={{ background:C.skip }} />Unattempted</span><span><i className="dot" style={{ background:C.late }} />Orange ring: time limit exceeded</span></div>
-          <div className="scroll" style={{ marginTop:12 }}><table><thead><tr><th>#</th><th>Section</th><th>Question</th><th>Chosen</th><th>Correct</th><th>Result</th></tr></thead><tbody>
+          <div className="scroll tall" style={{ marginTop:12 }}><table><thead><tr><th>#</th><th>Section</th><th>Question</th><th>Chosen</th><th>Correct</th><th>Result</th></tr></thead><tbody>
             {seq.map((q, i) => <tr key={q.id}><td>{i + 1}</td><td>{q.section}</td><td style={{ whiteSpace:'normal' }}>{q.text}</td><td>{me.answers[q.id] || '-'}</td><td>{q.correct}</td>
               <td><span style={{ color:C[status(me, q)], fontWeight:700 }}>{LABEL[status(me, q)]}</span>{late(me, q) && <span style={{ color:C.late, fontWeight:700 }}> | Time exceeded</span>}</td></tr>)}</tbody></table></div></div>
       </div></>

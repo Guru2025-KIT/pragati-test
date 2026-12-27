@@ -11,6 +11,7 @@ public class Db {
     @Column(unique=true) public String code;
     public String owner;
     public String accessCode;
+    public String resultMode;   // IMMEDIATE (default) or AFTER_CLOSE
     public boolean published;
     @NotBlank public String name;
     @NotNull public Instant startAt, endAt;

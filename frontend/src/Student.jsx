@@ -5,13 +5,44 @@ import { AnimatedBg, Header, msg } from './ui'
 
 const clock = s => { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (h ? h + ':' : '') + String(m).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0') }
 const when = iso => new Date(iso).toLocaleString([], { dateStyle:'medium', timeStyle:'short' })
+const ST = { ok:'Correct', bad:'Incorrect', skip:'Unattempted' }
+const COL = { ok:'#12b76a', bad:'#7a5af8', skip:'#f04438', late:'#f79009' }
+function Submitted({ result: r, error }) {
+  const pct = (n, d) => d ? Math.round(100 * n / d) : 0
+  const tot = r ? r.correct + r.wrong + r.unattempted : 0
+  const parts = r ? [['Correct', r.correct, COL.ok], ['Incorrect', r.wrong, COL.bad], ['Unattempted', r.unattempted, COL.skip]] : []
+  let acc = 0
+  return <>
+    <div className="card center"><div className="tick">✓</div><h2>Quiz submitted</h2>
+      <p className="mute">{r ? `${r.name} (${r.prn}), ${r.quiz}` : 'Your responses have been recorded.'}</p>{r?.endedBy && <p className="mute">Ended by: {r.endedBy}</p>}
+      <div className="row noprint" style={{ justifyContent:'center' }}>{r && <button className="btn primary" onClick={() => window.print()}>Download result (PDF)</button>}</div></div>
+    {error && !r && <div className="alert">{error}</div>}{!r && !error && <div className="card center">Loading your result…</div>}
+    {r && <>
+      <div className="stats">{[['Score', `${r.score} / ${r.totalMarks}`], ['Percentage', Math.max(0, pct(r.score, r.totalMarks)) + '%'], ['Correct', r.correct], ['Incorrect', r.wrong], ['Unattempted', r.unattempted], ['Time taken', r.minutes + ' min']]
+        .map(([k, v]) => <div className="stat" key={k}><span>{k}</span><b>{v}</b></div>)}</div>
+      <div className="charts">
+        <div className="card"><h3>Answer outcome</h3><div className="donut"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="44" fill="none" stroke="#eef0f4" strokeWidth="18" />
+          {tot > 0 && parts.map(([l, v, c]) => { const len = 276.46 * v / tot; const el = <circle key={l} cx="60" cy="60" r="44" fill="none" stroke={c} strokeWidth="18" strokeDasharray={`${len} ${276.46 - len}`} strokeDashoffset={-acc} transform="rotate(-90 60 60)" />; acc += len; return el })}
+          <text x="60" y="65" textAnchor="middle" fontSize="16" fontWeight="700" fill="#0b2559">{tot}</text></svg>
+          <ul>{parts.map(([l, v, c]) => <li key={l}><i style={{ background:c }} />{l}: <b>{v}</b></li>)}</ul></div></div>
+        {r.sections.length > 0 && <div className="card"><h3>Section-wise performance</h3>{r.sections.map(s => <div className="hb" key={s.name}><span title={s.name}>{s.name}</span>
+          <div className="track"><i style={{ width:pct(s.correct, s.total) + '%', background:'#2563eb' }} /></div><b>{s.correct}/{s.total}</b></div>)}</div>}</div>
+      {r.detailsVisible ? <div className="card"><h3>Question-wise review</h3>
+        <div className="qgrid">{r.questions.map(q => <span key={q.number} className={'qg ' + q.status + (q.late ? ' late' : '')} title={ST[q.status] + (q.late ? ', time exceeded' : '')}>{q.number}</span>)}</div>
+        <div className="legend"><span><i className="dot" style={{ background:COL.ok }} />Correct</span><span><i className="dot" style={{ background:COL.bad }} />Incorrect</span><span><i className="dot" style={{ background:COL.skip }} />Unattempted</span><span><i className="dot" style={{ background:COL.late }} />Orange ring: time limit exceeded</span></div>
+        <div className="scroll tall" style={{ marginTop:12 }}><table><thead><tr><th>#</th><th>Question</th><th>Your answer</th><th>Correct answer</th><th>Result</th></tr></thead><tbody>
+          {r.questions.map(q => <tr key={q.number}><td>{q.number}</td><td style={{ whiteSpace:'normal' }}>{q.section && <span className="badge">{q.section}</span>}{q.text}<br /><small className="mute">A. {q.A} | B. {q.B} | C. {q.C} | D. {q.D}</small></td>
+            <td>{q.chosen || '-'}</td><td>{q.correct}</td><td><b style={{ color:COL[q.status] }}>{ST[q.status]}</b>{q.late && <b style={{ color:COL.late }}> | Time exceeded</b>}</td></tr>)}</tbody></table></div></div>
+        : <div className="note">Correct answers and the question-wise review will be available after {new Date(r.detailsAt).toLocaleString()}, once the quiz has closed for everyone. Download your result now, or keep this tab open and refresh it then.</div>}</>}
+  </>
+}
 const Shell = ({ children }) => <><AnimatedBg light /><Header /><main className="page">{children}</main></>
 
 export default function Student() {
   const { code } = useParams(), key = 'attempt-' + code
   const [info, setInfo] = useState(), [form, setForm] = useState({}), [step, setStep] = useState('form')
-  const [token, setToken] = useState(localStorage.getItem(key)), [s, setS] = useState()
-  const [ack, setAck] = useState(false), [error, setError] = useState(''), [modal, setModal] = useState()
+  const [token, setToken] = useState(sessionStorage.getItem(key) || localStorage.getItem(key)), [s, setS] = useState()
+  const [result, setResult] = useState(), [ack, setAck] = useState(false), [error, setError] = useState(''), [modal, setModal] = useState()
   const [full, setFull] = useState(!!document.fullscreenElement)
   const last = useRef(0), blocked = useRef(0), latest = useRef(), asked = useRef(0), [, setTick] = useState(0), [toast, setToast] = useState('')
   latest.current = s
@@ -62,6 +93,11 @@ export default function Student() {
     evs.forEach(n => document.addEventListener(n, block)); document.addEventListener('keydown', keys)
     return () => { evs.forEach(n => document.removeEventListener(n, block)); document.removeEventListener('keydown', keys) }
   }, [token, !!s, s?.submitted])
+  useEffect(() => {   // after submission, fetch this student's own result
+    if (!s?.submitted || !token) return
+    sessionStorage.setItem(key, token); localStorage.removeItem(key)   // a new tab or window starts fresh for the next student
+    if (!result) axios.get(`/api/attempts/${token}/result`).then(r => setResult(r.data)).catch(e => setError(msg(e)))
+  }, [s?.submitted])
   const goFull = () => document.documentElement.requestFullscreen?.().catch(() => setError('Full screen was blocked'))
   const details = () => {
     if (['name','rollNo','prn','branch','division'].some(k => !form[k]?.trim())) return setError('Please fill in all fields')
@@ -85,9 +121,7 @@ export default function Student() {
   }
   const err = error && <div className="alert">{error}</div>
 
-  if (s?.submitted) return <Shell><div className="card center"><div className="tick">✓</div><h2>Quiz submitted</h2>
-    <p className="mute">Your responses have been recorded. You can close this window.</p>
-    <button className="btn" onClick={() => { localStorage.removeItem(key); location.reload() }}>Done (clear for next student)</button></div></Shell>
+  if (s?.submitted) return <Shell><Submitted result={result} error={error} /></Shell>
 
   if (token) {
     if (!s) return <Shell><div className="card center">Restoring your attempt…{err}</div></Shell>

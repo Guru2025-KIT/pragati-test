@@ -50,6 +50,48 @@ public class Api {
   @DeleteMapping("/admin/quizzes/{id}") @Transactional void delete(@PathVariable Long id, Authentication me) {
     Quiz q = editable(id, me); questions.deleteAll(questions.findByQuizId(id)); quizzes.delete(q);
   }
+  // Student's own result, available only after the attempt is submitted and only with that attempt's private token.
+  @GetMapping("/attempts/{token}/result") @Transactional Map<String,Object> result(@PathVariable String token) {
+    Attempt a = attempts.findByToken(token).orElseThrow(() -> fail("Attempt not found"));
+    Quiz q = quizzes.findById(a.quizId).orElseThrow();
+    Instant now = Instant.now();
+    if (a.submittedAt == null) {
+      if (now.isBefore(a.deadline)) throw fail("The quiz is still in progress");
+      finish(a, q, a.deadline, "Time expired");
+    }
+    Map<Long,Question> byId = new HashMap<>();
+    questions.findByQuizId(q.id).forEach(x -> byId.put(x.id, x));
+    Instant opensAnswers = q.endAt.plus(Duration.ofMinutes(q.durationMin));   // everyone has finished by then
+    boolean visible = !"AFTER_CLOSE".equals(q.resultMode) || now.isAfter(opensAnswers);
+    List<Map<String,Object>> rows = new ArrayList<>();
+    Map<String,int[]> sections = new LinkedHashMap<>();
+    int n = 0;
+    for (String sid : a.questionOrder.split(",")) {
+      Question x = byId.get(Long.valueOf(sid)); n++;
+      String ans = a.answers.get(x.id);
+      String st = ans == null ? "skip" : ans.equals(x.correct) ? "ok" : "bad";
+      int[] sc = sections.computeIfAbsent(Objects.toString(x.section, ""), k -> new int[2]);
+      sc[1]++; if (st.equals("ok")) sc[0]++;
+      if (visible) {
+        Map<String,Object> row = new HashMap<>();
+        row.put("number", n); row.put("section", Objects.toString(x.section, "")); row.put("text", x.text);
+        row.put("A", x.a); row.put("B", x.b); row.put("C", x.c); row.put("D", x.d);
+        row.put("chosen", ans == null ? "" : ans); row.put("correct", x.correct); row.put("status", st);
+        row.put("late", a.timedOutIds.contains(x.id));
+        rows.add(row);
+      }
+    }
+    List<Map<String,Object>> secList = new ArrayList<>();
+    sections.forEach((k, v) -> { if (!k.isEmpty()) secList.add(Map.of("name", k, "correct", v[0], "total", v[1])); });
+    var out = new HashMap<String,Object>();
+    out.put("quiz", q.name); out.put("name", a.name); out.put("prn", a.prn); out.put("branch", a.branch); out.put("division", a.division); out.put("rollNo", a.rollNo);
+    out.put("score", a.score); out.put("totalMarks", n * q.marks); out.put("correct", a.correct); out.put("wrong", a.wrong); out.put("unattempted", a.unattempted);
+    out.put("minutes", Math.round(Duration.between(a.startedAt, a.submittedAt).toSeconds() / 6.0) / 10.0);
+    out.put("endedBy", a.submitReason == null ? "" : a.submitReason);
+    out.put("sections", secList); out.put("detailsVisible", visible); out.put("detailsAt", opensAnswers); out.put("questions", rows);
+    return out;
+  }
+  @GetMapping("/health") String health() { return "ok"; }   // for uptime monitors
   @GetMapping("/admin/stats") Map<String,Object> stats(Authentication me) {
     var ids = quizzes.findAll().stream().filter(q -> canSee(q, me)).map(q -> q.id).toList();
     var mine = attempts.findAll().stream().filter(a -> ids.contains(a.quizId)).toList();

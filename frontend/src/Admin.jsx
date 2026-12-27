@@ -12,7 +12,7 @@ const settingFields = { secondsPerQuestion:['Default seconds per question', 'num
 const bad = m => { throw { response:{ data:{ message:m } } } }
 
 export default function Admin() {
-  const [session, setSession] = useState(), [role, setRole] = useState('FACULTY'), [tab, setTab] = useState('dash'), [list, setList] = useState([]), [stats, setStats] = useState({ attempts:0, recent:[] })
+  const [session, setSession] = useState(), [filter, setFilter] = useState('All'), [role, setRole] = useState('FACULTY'), [tab, setTab] = useState('dash'), [list, setList] = useState([]), [stats, setStats] = useState({ attempts:0, recent:[] })
   const [cred, setCred] = useState({ email:'', password:'' }), [error, setError] = useState(''), [staff, setStaff] = useState([]), [fresh, setFresh] = useState({ fullName:'', email:'', password:'' }), [made, setMade] = useState(), [pw, setPw] = useState({ current:'', next:'', again:'' })
   const [quiz, setQuiz] = useState({ durationMin:60, secondsPerQuestion:60, marks:1, negative:0.25, maxSwitches:3 })
   const [qs, setQs] = useState([{ ...blank }]), [link, setLink] = useState(''), [preview, setPreview] = useState(false), [sections, setSections] = useState(false)
@@ -84,17 +84,38 @@ export default function Admin() {
   const total = qs.length * quiz.marks
   const fields = spec => <div className="grid">{Object.entries(spec).map(([k, [label, type]]) => <label className="f" key={k}>{label}
     <input type={type} step="any" value={quiz[k] ?? ''} onChange={e => setQuiz({ ...quiz, [k]:e.target.value })} /></label>)}</div>
-  const cards = [['Total quizzes', list.length], ['Published', list.filter(q => q.published).length], ['Scheduled', list.filter(q => state(q)[0] === 'Scheduled').length],
-    ['Completed', list.filter(q => state(q)[0] === 'Completed').length], ['Student attempts', stats.attempts]]
+  const status = q => state(q)[0]
+  const count = k => list.filter(q => status(q) === k).length
+  const go = (t, f = 'All') => { setFilter(f); setTab(t) }
+  const cards = [['Total quizzes', list.length, 'Manage', () => go('manage')], ['Drafts', count('Draft'), 'Open drafts', () => go('manage', 'Draft')],
+    ['Scheduled', count('Scheduled'), 'View scheduled', () => go('manage', 'Scheduled')], ['Live now', count('Live'), 'View live', () => go('manage', 'Live')],
+    ['Completed', count('Completed'), 'View completed', () => go('manage', 'Completed')], ['Student attempts', stats.attempts, 'See results', () => setTab('results')],
+    ...(session.role === 'ADMIN' ? [['Faculty', staff.length, 'Manage faculty', () => setTab('staff')]] : [])]
+  const upcoming = list.filter(q => ['Live', 'Scheduled'].includes(status(q))).sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt))
 
   return <div className="shell"><AnimatedBg light /><nav className="nav"><Logo />
     {tabs.map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
     <span className="sp" /><button onClick={logout}>Log out ({session.role.toLowerCase()})</button></nav>
     <div className="content">{error && <div className="alert">{error}</div>}
 
-    {tab === 'dash' && <><h2>Dashboard</h2><div className="stats">{cards.map(([k, v]) => <div className="stat" key={k}><span>{k}</span><b>{v}</b></div>)}</div>
-      <div className="card"><h3>Recent assessments</h3>{list.slice(-5).reverse().map(q => <p key={q.id}>{q.name} <span className={'pill ' + state(q)[1]}>{state(q)[0]}</span></p>)}{!list.length && <p className="mute">No quizzes yet.</p>}</div>
-      <div className="card"><h3>Recent submissions</h3>{stats.recent.map((r, i) => <p key={i}>{r.name} ({r.prn}) scored {r.score}, {when(r.at)}</p>)}{!stats.recent.length && <p className="mute">No submissions yet.</p>}</div></>}
+    {tab === 'dash' && <>
+      <div className="card hero"><h2>Welcome back, {session.name}</h2>
+        <p>{new Date().toLocaleDateString([], { weekday:'long', day:'numeric', month:'long', year:'numeric' })}. You have {count('Live')} live and {count('Scheduled')} scheduled quizzes.</p>
+        <div className="row"><button className="btn primary" onClick={() => { fresher(); setTab('create') }}>+ Create quiz</button><button className="btn" onClick={() => go('manage')}>Manage quizzes</button><button className="btn" onClick={() => setTab('results')}>View results</button></div></div>
+      <div className="stats">{cards.map(([k, v, hint, fn]) => <button className="stat click" key={k} onClick={fn}><span>{k}</span><b>{v}</b><small>{hint} →</small></button>)}</div>
+      <div className="charts">
+        <div className="card"><h3>Quizzes by status</h3>{['Draft', 'Scheduled', 'Live', 'Completed'].map(k => <div className="hb" key={k} onClick={() => go('manage', k)} style={{ gridTemplateColumns:'90px 1fr 36px', cursor:'pointer' }}>
+          <span>{k}</span><div className="track"><i style={{ width:(list.length ? 100 * count(k) / list.length : 0) + '%', background:{ Draft:'#98a2b3', Scheduled:'#2563eb', Live:'#f79009', Completed:'#12b76a' }[k] }} /></div><b>{count(k)}</b></div>)}
+          {!list.length && <p className="mute">No quizzes yet. Create your first quiz to get started.</p>}</div>
+        <div className="card"><h3>Live and upcoming</h3><div className="box">{upcoming.map(q => <div className="row-link" key={q.id} onClick={() => { setViewing(q); setTab('results') }}>
+          <span><b>{q.name}</b><br /><small className="mute">{when(q.startAt)} to {when(q.endAt)}</small></span><span className={'pill ' + state(q)[1]}>{status(q)}</span></div>)}
+          {!upcoming.length && <p className="mute">Nothing is live or scheduled. Publish a quiz to see it here.</p>}</div></div>
+        <div className="card"><h3>Recent assessments</h3><div className="box">{[...list].reverse().slice(0, 8).map(q => <div className="row-link" key={q.id} onClick={open(q)}>
+          <span>{q.name}</span><span className={'pill ' + state(q)[1]}>{status(q)}</span></div>)}{!list.length && <p className="mute">No quizzes yet.</p>}</div></div>
+        <div className="card"><h3>Recent submissions</h3><div className="box">{stats.recent.map((r, i) => <div className="row-link" key={i} onClick={() => setTab('results')}>
+          <span><b>{r.name}</b> <span className="mute">({r.prn})</span><br /><small className="mute">{when(r.at)}</small></span><b>{r.score}</b></div>)}
+          {!stats.recent.length && <p className="mute">No submissions yet. They appear here as students finish.</p>}</div></div>
+      </div></>}
 
     {tab === 'create' && <><div className="row" style={{ justifyContent:'space-between' }}><h2>{quiz.id ? 'Edit quiz' : 'Create quiz'}</h2>{quiz.id && <button className="btn" onClick={fresher}>Start a new quiz</button>}</div>
       <div className="card"><h3>1. Quiz details and schedule</h3>{fields(detailFields)}
@@ -115,13 +136,16 @@ export default function Admin() {
         <button className="btn" onClick={() => setQs([...qs, { ...blank }])}>+ Add question</button>
         {preview && <div style={{ marginTop:14 }}>{qs.map((q, i) => <p key={i}><b>{i + 1}. {q.text}</b><br />{['a', 'b', 'c', 'd'].map(k => <span key={k}>{k.toUpperCase()}. {q[k]} {q.correct === k.toUpperCase() && '✓'}&nbsp;&nbsp;</span>)}</p>)}</div>}</div>
       <div className="card"><h3>3. Marking, timers and security</h3>{fields(settingFields)}
+        <label className="f">What students see after submitting<select value={quiz.resultMode || 'IMMEDIATE'} onChange={e => setQuiz({ ...quiz, resultMode:e.target.value })}>
+          <option value="IMMEDIATE">Full result with correct answers, immediately</option>
+          <option value="AFTER_CLOSE">Score now; correct answers only after the quiz closes for everyone</option></select></label>
         <div className="stats"><div className="stat"><span>Questions</span><b>{qs.length}</b></div><div className="stat"><span>Total marks</span><b>{total}</b></div>
           <div className="stat"><span>Duration</span><b>{quiz.durationMin} min</b></div><div className="stat"><span>Negative marking</span><b>{+quiz.negative ? '-' + quiz.negative : 'Off'}</b></div></div>
         <div className="row"><button className="btn" onClick={save(false)}>Save draft</button><button className="btn primary" onClick={save(true)}>Save and publish</button></div></div>
       {link && <div className="good"><b>Published.</b> Share this link with students:<div className="row"><code>{link}</code><button className="btn sm" onClick={() => copy(link)}>Copy link</button></div></div>}</>}
 
-    {tab === 'manage' && <><h2>Manage quizzes</h2><div className="scroll"><table><thead><tr><th>Quiz</th>{session.role === 'ADMIN' && <th>Created by</th>}<th>Status</th><th>Start window</th><th>Link</th><th /></tr></thead><tbody>
-      {list.map(q => <tr key={q.id}><td>{q.name}</td>{session.role === 'ADMIN' && <td>{q.owner}</td>}<td><span className={'pill ' + state(q)[1]}>{state(q)[0]}</span></td><td>{when(q.startAt)} to {when(q.endAt)}</td>
+    {tab === 'manage' && <><h2>Manage quizzes</h2><div className="tabs">{['All', 'Draft', 'Scheduled', 'Live', 'Completed'].map(k => <button key={k} className={'btn' + (filter === k ? ' on' : '')} onClick={() => setFilter(k)}>{k} ({k === 'All' ? list.length : count(k)})</button>)}</div><div className="scroll tall"><table><thead><tr><th>Quiz</th>{session.role === 'ADMIN' && <th>Created by</th>}<th>Status</th><th>Start window</th><th>Link</th><th /></tr></thead><tbody>
+      {list.filter(q => filter === 'All' || status(q) === filter).map(q => <tr key={q.id}><td>{q.name}</td>{session.role === 'ADMIN' && <td>{q.owner}</td>}<td><span className={'pill ' + state(q)[1]}>{state(q)[0]}</span></td><td>{when(q.startAt)} to {when(q.endAt)}</td>
         <td>{q.published ? <button className="btn sm" onClick={() => copy(`${location.origin}/quiz/${q.code}`)}>Copy link</button> : '-'}</td>
         <td><div className="row"><button className="btn sm" onClick={open(q)}>Edit</button><button className="btn sm" onClick={() => { setViewing(q); setTab('results') }}>Results</button><button className="btn sm" onClick={remove(q)}>Delete</button></div></td></tr>)}</tbody></table></div></>}
 
