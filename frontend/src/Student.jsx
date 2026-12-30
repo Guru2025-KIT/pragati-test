@@ -42,7 +42,7 @@ export default function Student() {
   const { code } = useParams(), key = 'attempt-' + code
   const [info, setInfo] = useState(), [form, setForm] = useState({}), [step, setStep] = useState('form')
   const [token, setToken] = useState(sessionStorage.getItem(key) || localStorage.getItem(key)), [s, setS] = useState()
-  const [result, setResult] = useState(), [ack, setAck] = useState(false), [error, setError] = useState(''), [modal, setModal] = useState()
+  const [review, setReview] = useState(false), [result, setResult] = useState(), [ack, setAck] = useState(false), [error, setError] = useState(''), [modal, setModal] = useState()
   const [full, setFull] = useState(!!document.fullscreenElement)
   const last = useRef(0), blocked = useRef(0), latest = useRef(), asked = useRef(0), [, setTick] = useState(0), [toast, setToast] = useState('')
   latest.current = s
@@ -126,26 +126,43 @@ export default function Student() {
   if (token) {
     if (!s) return <Shell><div className="card center">Restoring your attempt…{err}</div></Shell>
     const q = s.question, left = end => Math.max(0, Math.ceil((end - Date.now()) / 1000)), ql = left(s.qEnd), tl = left(s.tEnd)
-    const submit = () => setModal({ title:'Submit quiz?', text:'You cannot change your answers after submitting.', confirm:() => send('submit') })
+    const normal = s.mode === 'NORMAL', pal = s.palette || []
+    const cnt = (...k) => pal.filter(x => k.includes(x)).length
+    const unanswered = s.count - cnt('ok', 'markedAns')
+    const submit = () => setModal({ title:'Submit quiz?', text:(normal && unanswered ? `You have ${unanswered} unanswered question${unanswered > 1 ? 's' : ''}. ` : '') + 'You cannot change your answers after submitting.', confirm:() => send('submit') })
+    const go = i => { setReview(false); send('goto', { index:i }) }
     return <div className="exam">
       <AnimatedBg light />
       <Header><span className="chip">{s.quiz}</span><span className="chip">{s.student}</span><span className={'timer' + (tl <= 300 ? ' low' : '')}>{clock(tl)}</span></Header>
       <div className="exam-body">
-        <section className="card">
-          <div className="q-head"><div>{s.section && <span className="badge">{s.section}</span>}<b>Question {s.number}</b> <span className="mute">of {s.count}</span></div>
-            <span className={'timer sm' + (ql <= 10 ? ' low' : '')}>Question time {clock(ql)}</span></div>
+        {normal && review ? <section className="card"><h2>Review your answers</h2>
+          <div className="stats">{[['Answered', cnt('ok', 'markedAns')], ['Not answered', unanswered], ['Marked for review', cnt('marked', 'markedAns')], ['Not visited', cnt('new')]].map(([k, v]) => <div className="stat" key={k}><span>{k}</span><b>{v}</b></div>)}</div>
+          <p className="mute">Select a question number to go back and change your answer. Nothing is final until you submit.</p>
+          <div className="pal big">{pal.map((p, i) => <button key={i} className={'pn ' + p} onClick={() => go(i)}>{i + 1}</button>)}</div>
+          <div className="legend"><span><i className="dot" style={{ background:'#12b76a' }} />Answered</span><span><i className="dot" style={{ background:'#f04438' }} />Not answered</span><span><i className="dot" style={{ background:'#7a5af8' }} />Marked for review</span><span><i className="dot" style={{ background:'#98a2b3' }} />Not visited</span></div>
+          <div className="q-foot"><button className="btn" onClick={() => setReview(false)}>Back to questions</button><button className="btn danger" onClick={submit}>Submit quiz</button></div></section>
+        : <section className="card">
+          <div className="q-head"><div>{s.section && <span className="badge">{s.section}</span>}<b>Question {s.number}</b> <span className="mute">of {s.count}</span>{normal && s.marked && <span className="pill purple" style={{ marginLeft:8 }}>Marked for review</span>}</div>
+            {!normal && <span className={'timer sm' + (ql <= 10 ? ' low' : '')}>Question time {clock(ql)}</span>}</div>
           <h2 className="q-text">{q.text}</h2>
-          {['A','B','C','D'].map(o => <button key={o} className={'opt' + (s.selected === o ? ' on' : '')} onClick={() => send('select', { questionId:q.id, answer:o })}><span className="key">{o}</span>{q[o]}</button>)}
-          <div className="q-foot"><span className="mute">You cannot return to a question once you move on.</span>
-            <button className="btn primary" disabled={!s.selected} onClick={() => send('next', { questionId:q.id, answer:s.selected })}>{s.number === s.count ? 'Save and finish' : 'Save and next'}</button></div>
+          {['A','B','C','D'].map(o => <button key={o} className={'opt' + (s.selected === o ? ' on' : '')} onClick={() => send(normal ? 'answer' : 'select', { questionId:q.id, answer:o })}><span className="key">{o}</span>{q[o]}</button>)}
+          {normal ? <div className="q-foot"><div className="row"><button className="btn" disabled={s.number === 1} onClick={() => go(s.number - 2)}>← Previous</button>
+              <button className="btn" disabled={!s.selected} onClick={() => send('clear', { questionId:q.id })}>Clear response</button>
+              <button className={'btn mark' + (s.marked ? ' on' : '')} onClick={() => send('mark', { questionId:q.id })}>{s.marked ? '★ Marked for review' : '☆ Mark for review'}</button></div>
+              <button className="btn primary" onClick={() => s.number === s.count ? setReview(true) : go(s.number)}>{s.number === s.count ? 'Review & submit' : 'Next →'}</button></div>
+            : <div className="q-foot"><span className="mute">You cannot return to a question once you move on.</span>
+              <button className="btn primary" disabled={!s.selected} onClick={() => send('next', { questionId:q.id, answer:s.selected })}>{s.number === s.count ? 'Save and finish' : 'Save and next'}</button></div>}
           {err}
-        </section>
+        </section>}
         <aside>
           <div className="card"><h4>Time remaining</h4><div className={'big' + (tl <= 300 ? ' low' : '')}>{clock(tl)}</div></div>
-          <div className="card"><h4>Progress</h4>
-            <div className="pal">{Array.from({ length:s.count }, (_, i) => <span key={i} className={'pn' + (i + 1 < s.number ? ' ' + (s.history?.[i] || 'ok') : i + 1 === s.number ? ' cur' : '')}>{i + 1}</span>)}</div>
-            <div className="legend"><span><i className="dot" style={{ background:'#12b76a' }} />Answered</span><span><i className="dot" style={{ background:'#f04438' }} />Unattempted</span><span><i className="dot" style={{ background:'#f79009' }} />Time exceeded</span><span><i className="dot" style={{ background:'#2563eb' }} />Current</span></div></div>
+          <div className="card"><h4>{normal ? 'Questions' : 'Progress'}</h4>
+            {normal ? <div className="pal">{pal.map((p, i) => <button key={i} className={'pn ' + p + (i + 1 === s.number && !review ? ' cur' : '')} onClick={() => go(i)}>{i + 1}</button>)}</div>
+              : <div className="pal">{Array.from({ length:s.count }, (_, i) => <span key={i} className={'pn' + (i + 1 < s.number ? ' ' + (s.history?.[i] || 'ok') : i + 1 === s.number ? ' cur' : '')}>{i + 1}</span>)}</div>}
+            {normal ? <div className="legend"><span><i className="dot" style={{ background:'#12b76a' }} />Answered</span><span><i className="dot" style={{ background:'#f04438' }} />Not answered</span><span><i className="dot" style={{ background:'#7a5af8' }} />Marked</span><span><i className="dot" style={{ background:'#98a2b3' }} />Not visited</span></div>
+              : <div className="legend"><span><i className="dot" style={{ background:'#12b76a' }} />Answered</span><span><i className="dot" style={{ background:'#f04438' }} />Unattempted</span><span><i className="dot" style={{ background:'#f79009' }} />Time exceeded</span><span><i className="dot" style={{ background:'#2563eb' }} />Current</span></div>}</div>
           <div className="card"><h4>Tab switches</h4><b>{s.violations}</b> of {s.maxSwitches} used</div>
+          {normal && <button className="btn block" style={{ marginBottom:10 }} onClick={() => setReview(true)}>Review answers</button>}
           <button className="btn danger block" onClick={submit}>Submit quiz</button>
         </aside>
       </div>
@@ -179,13 +196,13 @@ export default function Student() {
         <p>This assessment requires camera access. Please allow it when your browser asks. Your video is not recorded or analysed in this version.</p>
         {err}<div className="row"><button className="btn" onClick={() => setStep('form')}>Back</button><button className="btn primary" onClick={camera}>{error ? 'Try again' : 'Allow camera'}</button></div></div>}
       {step === 'rules' && <div className="card"><h3>Instructions</h3><ul className="rules">
-        <li>{info.count} questions in {info.durationMin} minutes. Each question has {info.secondsPerQuestion} seconds unless it shows its own timer.</li>
+        <li>{info.count} questions in {info.durationMin} minutes.{info.mode === 'NORMAL' ? ' Manage your time yourself: you can answer in any order.' : ` Each question has ${info.secondsPerQuestion} seconds unless it shows its own timer.`}</li>
         <li>Total {info.totalMarks} marks: +{info.marks} for correct, {info.negative ? '-' + info.negative : 'no deduction'} for incorrect, 0 for unattempted.</li>
         <li>You get your full duration from the moment you start.</li>
         <li>Up to {info.maxSwitches} tab switches are allowed. One more submits your quiz automatically.</li>
         <li>Full screen and camera permission are required. Leaving full screen is recorded.</li>
-        <li>You cannot go back or skip ahead. When a question's time ends, the next one opens automatically.</li>
-        <li>The quiz submits automatically after the last question, at your deadline, or if you exceed the switch limit.</li></ul>
+        {info.mode === 'NORMAL' ? <li>You can move forward and back, skip questions, mark questions for review and change answers until you submit. Answers are saved as you select them.</li> : <li>You cannot go back or skip ahead. When a question's time ends, the next one opens automatically.</li>}
+        <li>The quiz submits automatically {info.mode === 'NORMAL' ? '' : 'after the last question, '}at your deadline, or if you exceed the switch limit.</li></ul>
         <div className="note">"Any suspected malpractice, detection of unauthorized gadgets, or repeated suspicious activity such as looking away from the screen may trigger alerts and may result in automatic quiz submission as per examination rules."<br /><small>Gadget and gaze detection are not part of this version.</small></div>
         <label className="f"><input type="checkbox" checked={ack} onChange={e => setAck(e.target.checked)} />I have read and understood the instructions</label>
         {err}<div className="row"><button className="btn" onClick={() => setStep('camera')}>Back</button><button className="btn primary" disabled={!ack} onClick={start}>Enter full screen and start</button></div></div>}</>}

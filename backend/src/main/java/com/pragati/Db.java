@@ -15,7 +15,9 @@ public class Db {
     public boolean published;
     @NotBlank public String name;
     @NotNull public Instant startAt, endAt;
-    @Min(1) public int durationMin, secondsPerQuestion;
+    @Min(1) public int durationMin;
+    @Min(0) public int secondsPerQuestion;   // only used in TIMED mode
+    public String quizMode;                   // TIMED (one-way, per-question timers) or NORMAL (free navigation)
     @Positive public double marks;
     @PositiveOrZero public double negative;
     @PositiveOrZero public int maxSwitches;
@@ -38,6 +40,7 @@ public class Db {
     @Column(length=8000) public String questionOrder;
     public int position, violations, fullscreenExits, blockedActions, correct, wrong, unattempted;
     public double score; public String submitReason;
+    @Column(length=4000) public String markedCsv, visitedCsv;   // NORMAL mode: question ids marked for review / visited
     public Instant startedAt, deadline, questionStartedAt, submittedAt;
     @ElementCollection(fetch=FetchType.EAGER) public Map<Long,String> answers = new HashMap<>();
     @ElementCollection(fetch=FetchType.EAGER) public Set<Long> timedOutIds = new HashSet<>();
@@ -54,12 +57,15 @@ public class Db {
     public String kind;
     public Instant happenedAt;
   }
-  public interface Events extends JpaRepository<AttemptEvent,Long> { List<AttemptEvent> findByAttemptIdOrderByHappenedAtAsc(Long id); }
+  public interface Events extends JpaRepository<AttemptEvent,Long> { List<AttemptEvent> findByAttemptIdOrderByHappenedAtAsc(Long id);
+    List<AttemptEvent> findByAttemptIdInOrderByHappenedAtDesc(Collection<Long> ids);
+    List<AttemptEvent> findByAttemptIdInAndIdGreaterThanOrderByIdAsc(Collection<Long> ids, Long id); }
   public interface Quizzes extends JpaRepository<Quiz,Long> { Optional<Quiz> findByCode(String code); }
   public interface Questions extends JpaRepository<Question,Long> { List<Question> findByQuizId(Long id); }
   public interface Attempts extends JpaRepository<Attempt,Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE) Optional<Attempt> findByToken(String token);
     List<Attempt> findByQuizId(Long id);
     boolean existsByQuizIdAndPrn(Long id, String prn);
+    @org.springframework.data.jpa.repository.Query("select a.id from Attempt a where a.quizId in ?1") List<Long> idsByQuizIds(Collection<Long> quizIds);
   }
 }
