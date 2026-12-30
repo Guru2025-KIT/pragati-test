@@ -19,6 +19,7 @@ import org.springframework.security.web.SecurityFilterChain;
 
 @SpringBootApplication
 @EnableJpaRepositories(considerNestedRepositories = true)
+@org.springframework.scheduling.annotation.EnableScheduling
 public class App {
   public static void main(String[] a) { SpringApplication.run(App.class, a); }
 

@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 import axios from 'axios'
 import { Num, toast } from './ui'
 
-export const KIND_TEXT = { TAB_SWITCH:'Switched tab or window', FULLSCREEN_EXIT:'Exited full screen', BLOCKED_ACTION:'Tried copy, paste or a blocked shortcut', AUTO_SUBMIT:'Quiz auto-submitted: tab-switch limit exceeded' }
-const PILL = { TAB_SWITCH:'orange', FULLSCREEN_EXIT:'blue', BLOCKED_ACTION:'purple', AUTO_SUBMIT:'red' }
+export const KIND_TEXT = { TAB_SWITCH:'Switched tab or window', FULLSCREEN_EXIT:'Exited full screen', BLOCKED_ACTION:'Tried copy, paste or a blocked shortcut', AUTO_SUBMIT:'Quiz auto-submitted: tab-switch limit exceeded', AWAY_TIMEOUT:'Quiz auto-submitted: away from the quiz window for over 30 seconds' }
+const PILL = { TAB_SWITCH:'orange', FULLSCREEN_EXIT:'blue', BLOCKED_ACTION:'purple', AUTO_SUBMIT:'red', AWAY_TIMEOUT:'red' }
 const cell = v => '"' + String(v ?? '').replace(/^[=+@-]/, "'$&").replaceAll('"', '""') + '"'
 
 export default function Activity({ auth, list, ver }) {

@@ -172,9 +172,9 @@ export default function Admin() {
         <button className="btn" onClick={() => setQs([...qs, { ...blank }])}>+ Add question</button>
         {preview && <div style={{ marginTop:14 }}>{qs.map((q, i) => <p key={i}><b>{i + 1}. {q.text}</b><br />{['a', 'b', 'c', 'd'].map(k => <span key={k}>{k.toUpperCase()}. {q[k]} {q.correct === k.toUpperCase() && '✓'}&nbsp;&nbsp;</span>)}</p>)}</div>}</div>
       <div className="card"><h3>4. Marking, timers and security</h3>{fields(settingSpec)}
-        <label className="f">What students see after submitting<select value={quiz.resultMode || 'IMMEDIATE'} onChange={e => setQuiz({ ...quiz, resultMode:e.target.value })}>
-          <option value="IMMEDIATE">Full result with correct answers, immediately</option>
-          <option value="AFTER_CLOSE">Score now; correct answers only after the quiz closes for everyone</option></select></label>
+        <label className="f">What students see after submitting<select value={['SCORE_ONLY', 'AFTER_CLOSE'].includes(quiz.resultMode) ? 'SCORE_ONLY' : 'IMMEDIATE'} onChange={e => setQuiz({ ...quiz, resultMode:e.target.value })}>
+          <option value="IMMEDIATE">Full result with correct answers</option>
+          <option value="SCORE_ONLY">Score summary only, without answers</option></select></label>
         <div className="stats"><div className="stat"><span>Mode</span><b>{timed ? 'Timed' : 'Normal'}</b></div><div className="stat"><span>Questions</span><b>{qs.length}</b></div><div className="stat"><span>Total marks</span><b>{total}</b></div>
           <div className="stat"><span>Duration</span><b>{quiz.durationMin} min</b></div><div className="stat"><span>Negative marking</span><b>{+quiz.negative ? '-' + quiz.negative : 'Off'}</b></div></div>
         <div className="row"><button className="btn" disabled={!!busy} onClick={save(false)}>{busy === 'draft' ? 'Saving…' : 'Save draft'}</button>

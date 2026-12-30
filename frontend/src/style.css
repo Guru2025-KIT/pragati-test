@@ -118,3 +118,19 @@ button.pn{border:0;font:inherit;font-weight:600;cursor:pointer}.pn.new{backgroun
   .print-report table{font-size:10.5px}.print-report td,.print-report th{white-space:normal;padding:4px 6px}.print-report thead{display:table-header-group}.print-report tr{break-inside:avoid}
   .print-report h2,.print-report h3{break-after:avoid}.print-report .vb{height:150px}
 }
+
+/* ---- direct-PDF off-screen sheets */
+.pdf-root{position:fixed;left:-20000px;top:0;width:1100px;background:#fff;color:var(--ink)}.pdf-root.portrait{width:760px}
+.pdf-root *{animation:none!important;transition:none!important}
+.pdf-root .pdf-block{background:#fff;padding:5px 2px}
+.pdf-root .charts{grid-template-columns:1fr 1fr;gap:12px}.pdf-root .charts .card{margin:0;box-shadow:none}.pdf-root .card{box-shadow:none}
+.pdf-root .stats{grid-template-columns:repeat(5,1fr);gap:8px;margin:0}.pdf-root.portrait .stats{grid-template-columns:repeat(3,1fr)}.pdf-root.portrait .charts{grid-template-columns:1fr}
+.pdf-root td,.pdf-root th{white-space:normal;padding:6px 8px;font-size:12px}.pdf-root table{width:100%}.pdf-root .vb{height:170px}.pdf-root .box{max-height:none;overflow:visible}
+.pdf-root .pr-head{display:flex;gap:12px;align-items:center;border-bottom:3px solid var(--navy);padding-bottom:8px}.pdf-root h1{font-size:24px;margin:0}.pdf-root p{margin:2px 0;color:#475467}
+/* ---- quiz screen: locked answers, marked flag, watermark, screenshot deterrents */
+.opt:disabled{opacity:.75;cursor:not-allowed}.opt:disabled:hover{border-color:var(--line)}
+.pn.flag{position:relative}.pn.flag::after{content:"★";position:absolute;top:-7px;right:-5px;width:15px;height:15px;line-height:15px;text-align:center;font-size:10px;color:#7a5af8;background:#fff;border-radius:50%;box-shadow:0 0 0 1px #c4b5fd}
+.rules li.hl{background:#fff4cc;border:2px solid #f5b301;border-radius:8px;padding:10px 12px 10px 34px;margin:8px 0;font-weight:700;color:#7a4b00}.rules li.hl:before{content:"";}
+.wm{position:fixed;inset:-40%;display:flex;flex-wrap:wrap;gap:70px 90px;align-content:flex-start;transform:rotate(-24deg);pointer-events:none;z-index:4;opacity:.06;font-weight:700;font-size:18px;color:#0b2559;overflow:hidden}
+.exam.covered .exam-body{filter:blur(18px)}
+@media print{.exam{display:none!important}}

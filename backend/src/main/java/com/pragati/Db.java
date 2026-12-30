@@ -40,8 +40,8 @@ public class Db {
     @Column(length=8000) public String questionOrder;
     public int position, violations, fullscreenExits, blockedActions, correct, wrong, unattempted;
     public double score; public String submitReason;
-    @Column(length=4000) public String markedCsv, visitedCsv;   // NORMAL mode: question ids marked for review / visited
-    public Instant startedAt, deadline, questionStartedAt, submittedAt;
+    @Column(length=4000) public String markedCsv, visitedCsv, committedCsv;   // NORMAL mode: question ids marked for review / visited
+    public Instant startedAt, deadline, questionStartedAt, submittedAt, awaySince;
     @ElementCollection(fetch=FetchType.EAGER) public Map<Long,String> answers = new HashMap<>();
     @ElementCollection(fetch=FetchType.EAGER) public Set<Long> timedOutIds = new HashSet<>();
   }
@@ -51,7 +51,7 @@ public class Db {
     public boolean mustChange;
   }
   public interface Accounts extends JpaRepository<Account,String> {}
-  @Entity(name="AttemptEvent") public static class AttemptEvent {
+  @Entity(name="AttemptEvent") @Table(indexes=@Index(columnList="attemptId")) public static class AttemptEvent {
     @Id @GeneratedValue(strategy=GenerationType.IDENTITY) public Long id;
     public Long attemptId;
     public String kind;
@@ -60,9 +60,10 @@ public class Db {
   public interface Events extends JpaRepository<AttemptEvent,Long> { List<AttemptEvent> findByAttemptIdOrderByHappenedAtAsc(Long id);
     List<AttemptEvent> findByAttemptIdInOrderByHappenedAtDesc(Collection<Long> ids);
     List<AttemptEvent> findByAttemptIdInAndIdGreaterThanOrderByIdAsc(Collection<Long> ids, Long id); }
-  public interface Quizzes extends JpaRepository<Quiz,Long> { Optional<Quiz> findByCode(String code); }
+  public interface Quizzes extends JpaRepository<Quiz,Long> { Optional<Quiz> findByCode(String code); List<Quiz> findByOwner(String owner); }
   public interface Questions extends JpaRepository<Question,Long> { List<Question> findByQuizId(Long id); }
   public interface Attempts extends JpaRepository<Attempt,Long> {
+    @org.springframework.data.jpa.repository.Query("select a.token from Attempt a where a.submittedAt is null and a.awaySince is not null") List<String> awayTokens();
     @Lock(LockModeType.PESSIMISTIC_WRITE) Optional<Attempt> findByToken(String token);
     List<Attempt> findByQuizId(Long id);
     boolean existsByQuizIdAndPrn(Long id, String prn);
